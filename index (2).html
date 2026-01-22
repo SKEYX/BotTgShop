@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Магазин</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        /* Dynamic Card Sizing */
+        :root {
+            --card-width: 16cm;
+            --card-height: auto;
+        }
+        .dynamic-card {
+            width: var(--card-width);
+            min-width: 140px; /* Fallback */
+            height: var(--card-height);
+        }
+        /* Day Products Specific */
+        .day-product-card {
+            min-width: 220px;
+            max-width: 260px;
+            flex-shrink: 0;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-32">
+
+    <!-- Admin Bar -->
+    <div id="admin-bar" class="hidden sticky top-0 z-40 bg-slate-800 text-white p-2 shadow-md flex justify-between items-center">
+        <div class="flex gap-2">
+            <button onclick="openSettingsModal()" class="bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-xs font-bold flex items-center gap-1">
+                ⚙️ Настройки
+            </button>
+        </div>
+        <div class="text-xs font-mono opacity-70">ADMIN MODE</div>
+    </div>
+
+    <!-- Header & Search -->
+    <div class="sticky top-0 z-30 bg-white shadow-sm" id="main-header">
+        <div class="flex justify-between items-center p-4">
+            <div class="flex flex-col">
+                <h1 class="font-extrabold text-xl text-slate-900 tracking-tight">Store</h1>
+                <span class="text-xs text-slate-500 font-medium">Лучшие товары</span>
+            </div>
+            <button id="search-toggle" class="w-10 h-10 flex items-center justify-center bg-slate-100 rounded-full text-slate-600 active:scale-95 transition-transform">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </button>
+        </div>
+
+        <!-- Search Input -->
+        <div id="search-bar" class="hidden px-4 pb-4">
+            <input type="text" id="search-input" placeholder="Поиск продуктов..." class="w-full pl-4 pr-4 py-3 bg-slate-100 rounded-xl outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+    </div>
+
+    <!-- Day Products Section -->
+    <div id="day-products-wrapper" class="hidden flex flex-col pt-2 bg-amber-50/50 pb-2 mb-2 border-b border-amber-100">
+        <h2 id="day-products-title" class="px-4 text-amber-600 font-bold text-lg mb-2 flex items-center gap-1">🔥 Предложения дня</h2>
+        <div id="day-products-container" class="flex overflow-x-auto no-scrollbar px-4 gap-3 pb-2 snap-x">
+            <!-- Day Products Injected Here -->
+        </div>
+    </div>
+
+    <!-- Categories Sticky -->
+    <div class="sticky top-[70px] z-20 bg-slate-50/95 backdrop-blur-sm py-2">
+        <div class="flex items-center space-x-2 overflow-x-auto no-scrollbar px-4">
+            <div id="categories" class="flex space-x-2"></div>
+            <!-- Admin Add Cat Button -->
+            <button id="btn-add-cat" onclick="openCategoryModal()" class="hidden px-3 py-2 rounded-full bg-green-100 text-green-700 font-bold whitespace-nowrap text-sm border border-green-200">
+                + Раздел
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="products-container" class="p-4 flex flex-wrap gap-3 justify-center">
+        <!-- Products injected here -->
+    </div>
+    
+    <!-- Admin Add Product Button (Floating in Grid) -->
+    <div id="admin-add-prod-container" class="hidden p-4 flex justify-center">
+         <button onclick="openProductModal()" class="w-full max-w-xs py-3 border-2 border-dashed border-slate-300 rounded-2xl text-slate-400 font-bold hover:bg-slate-50 hover:border-slate-400 transition-colors flex items-center justify-center gap-2">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            Добавить товар
+        </button>
+    </div>
+
+    <!-- Modals -->
+    <!-- Product Modal -->
+    <div id="modal-product" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 id="modal-prod-title" class="text-xl font-bold mb-4">Товар</h3>
+            <input type="hidden" id="inp-prod-id">
+            <div class="space-y-3">
+                <div><label class="text-xs text-slate-500">Фото (URL)</label><input id="inp-prod-img" type="text" class="w-full p-2 border rounded-lg"></div>
+                <div><label class="text-xs text-slate-500">Название</label><input id="inp-prod-name" type="text" class="w-full p-2 border rounded-lg"></div>
+                <div class="flex gap-2">
+                    <div class="flex-1"><label class="text-xs text-slate-500">Цена (₽)</label><input id="inp-prod-price" type="number" step="0.1" class="w-full p-2 border rounded-lg"></div>
+                    <div class="flex-1"><label class="text-xs text-slate-500">Старая цена</label><input id="inp-prod-old-price" type="number" step="0.1" placeholder="Необяз." class="w-full p-2 border rounded-lg"></div>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-500">Ед. изм.</label>
+                    <select id="inp-prod-unit" class="w-full p-2 border rounded-lg">
+                        <option value="pcs">ШТ (Штуки)</option>
+                        <option value="kg">КГ (Вес)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-500">Категория</label>
+                    <select id="inp-prod-cat" class="w-full p-2 border rounded-lg"></select>
+                </div>
+                <div class="flex items-center gap-2 pt-2">
+                    <input type="checkbox" id="inp-prod-day" class="w-5 h-5">
+                    <label for="inp-prod-day" class="font-bold text-sm text-amber-600">🔥 Товар дня</label>
+                </div>
+            </div>
+            <div class="mt-6 flex gap-2">
+                <button onclick="closeModals()" class="flex-1 py-2 bg-slate-200 rounded-xl font-bold">Отмена</button>
+                <button onclick="saveProduct()" class="flex-1 py-2 bg-blue-600 text-white rounded-xl font-bold">Сохранить</button>
+            </div>
+            <button id="btn-del-prod" onclick="deleteProduct()" class="w-full mt-2 py-2 text-red-500 font-bold text-sm hidden">Удалить товар</button>
+        </div>
+    </div>
+
+    <!-- Category Modal -->
+    <div id="modal-category" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h3 class="text-xl font-bold mb-4">Раздел</h3>
+            <input type="text" id="inp-cat-name" placeholder="Название раздела" class="w-full p-3 border rounded-xl mb-4">
+            <div class="flex gap-2">
+                <button onclick="closeModals()" class="flex-1 py-2 bg-slate-200 rounded-xl font-bold">Отмена</button>
+                <button onclick="saveCategory()" class="flex-1 py-2 bg-blue-600 text-white rounded-xl font-bold">Создать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="modal-settings" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">
+            <h3 class="text-xl font-bold mb-4">Настройки</h3>
+            <div class="space-y-4">
+                <div class="p-3 bg-slate-50 rounded-lg">
+                    <h4 class="font-bold text-sm mb-2">Внешний вид</h4>
+                    <label class="block text-xs text-slate-500 mb-1">Ширина карточки (cm)</label>
+                    <input id="set-width" type="number" step="0.1" class="w-full p-2 border rounded-lg mb-2">
+                    <label class="block text-xs text-slate-500 mb-1">Высота карточки</label>
+                    <input id="set-height" type="text" placeholder="auto" class="w-full p-2 border rounded-lg">
+                </div>
+                
+                <div class="p-3 bg-amber-50 rounded-lg border border-amber-100">
+                    <h4 class="font-bold text-sm text-amber-700 mb-2">Акции</h4>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-sm">Показывать 'Товары дня'</span>
+                        <input type="checkbox" id="set-day-visible" class="w-5 h-5">
+                    </div>
+                    <label class="block text-xs text-slate-500 mb-1">Заголовок блока</label>
+                    <input id="set-day-title" type="text" class="w-full p-2 border rounded-lg">
+                </div>
+
+                <div class="p-3 bg-slate-50 rounded-lg">
+                    <h4 class="font-bold text-sm mb-2">Доставка</h4>
+                    <label class="block text-xs text-slate-500 mb-1">Цена (₽)</label>
+                    <input id="set-delivery" type="number" class="w-full p-2 border rounded-lg">
+                </div>
+            </div>
+            <div class="mt-6 flex gap-2">
+                <button onclick="closeModals()" class="flex-1 py-2 bg-slate-200 rounded-xl font-bold">Отмена</button>
+                <button onclick="saveSettings()" class="flex-1 py-2 bg-blue-600 text-white rounded-xl font-bold">Применить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cart Modal (Existing) -->
+    <div id="cart-modal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity opacity-0" id="cart-backdrop" onclick="toggleCart()"></div>
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl transform translate-y-full transition-transform duration-300 flex flex-col max-h-[90vh]" id="cart-panel">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center bg-white rounded-t-3xl sticky top-0">
+                <h2 class="text-2xl font-bold">Корзина</h2>
+                <button onclick="toggleCart()" class="w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center">✕</button>
+            </div>
+            <div id="cart-items" class="p-5 overflow-y-auto space-y-4 flex-grow"></div>
+            <div class="p-5 bg-slate-50 border-t border-slate-100 space-y-3">
+                <input id="input-phone" type="tel" placeholder="Телефон" class="w-full p-3 border rounded-xl">
+                <input id="input-address" type="text" placeholder="Адрес" class="w-full p-3 border rounded-xl">
+                <input id="input-comment" type="text" placeholder="Комментарий" class="w-full p-3 border rounded-xl">
+                <div class="flex justify-between text-sm text-slate-500"><span>Доставка:</span><span id="delivery-cost">0 ₽</span></div>
+                <div class="flex justify-between font-bold text-xl"><span>Итого:</span><span id="cart-total">0 ₽</span></div>
+                <button onclick="submitOrder()" class="w-full py-4 bg-blue-600 text-white rounded-xl font-bold">Оформить заказ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Cart Button -->
+    <div class="fixed bottom-6 left-4 right-4 z-20 pointer-events-none">
+        <button onclick="toggleCart()" id="floating-cart" class="pointer-events-auto w-full bg-slate-900 text-white p-4 rounded-2xl shadow-xl flex justify-between items-center transform transition-all duration-300 translate-y-24 opacity-0">
+            <div class="flex items-center gap-3">
+                <div class="bg-slate-700 w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm" id="badge-count">0</div>
+                <span class="font-semibold">Заказ</span>
+            </div>
+            <span id="badge-total" class="font-bold text-lg">0 ₽</span>
+        </button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        const store = {
+            isAdmin: false,
+            products: [],
+            categories: [],
+            settings: {},
+            cart: [],
+            activeCategory: 'all',
+            searchQuery: '',
+            isCartOpen: false
+        };
+
+        async function initApp() {
+            try {
+                const res = await fetch('/api/init', {
+                    headers: { 'X-Telegram-Init-Data': tg.initData || '' }
+                });
+                const data = await res.json();
+                
+                store.categories = data.categories;
+                store.products = data.products;
+                store.settings = data.settings;
+                store.isAdmin = data.isAdmin;
+
+                applyDesignSettings();
+                if (store.isAdmin) enableAdminMode();
+                
+                renderCategories();
+                renderDayProducts();
+                renderProducts();
+                updateCartUI();
+            } catch (error) {
+                console.error(error);
+                tg.showAlert("Ошибка загрузки");
+            }
+        }
+
+        function applyDesignSettings() {
+            const root = document.documentElement;
+            if (store.settings.card_width) root.style.setProperty('--card-width', store.settings.card_width + 'cm');
+            if (store.settings.card_height) root.style.setProperty('--card-height', 
+                store.settings.card_height === 'auto' ? 'auto' : store.settings.card_height + 'cm');
+            
+            // Day Products Settings
+            const dayContainer = document.getElementById('day-products-wrapper');
+            const isVisible = store.settings.day_products_visible !== 'false'; // default true
+            if (isVisible) {
+                dayContainer.classList.remove('hidden');
+                document.getElementById('day-products-title').innerText = store.settings.day_products_title || '🔥 Предложения дня';
+            } else {
+                dayContainer.classList.add('hidden');
+            }
+        }
+
+        function enableAdminMode() {
+            document.getElementById('admin-bar').classList.remove('hidden');
+            document.getElementById('btn-add-cat').classList.remove('hidden');
+            document.getElementById('admin-add-prod-container').classList.remove('hidden');
+        }
+
+        // --- RENDERING ---
+        function renderCategories() {
+            const container = document.getElementById('categories');
+            let html = `<button onclick="setCategory('all')" class="px-4 py-2 rounded-full text-sm font-bold transition-all ${store.activeCategory === 'all' ? 'bg-slate-900 text-white' : 'bg-white border text-slate-600'}">Все</button>`;
+            
+            store.categories.forEach(cat => {
+                const isActive = store.activeCategory == cat.id;
+                html += `
+                <div class="relative group">
+                    <button onclick="setCategory(${cat.id})" class="px-4 py-2 rounded-full text-sm font-bold transition-all ${isActive ? 'bg-slate-900 text-white' : 'bg-white border text-slate-600'}">
+                        ${cat.name}
+                    </button>
+                    ${store.isAdmin ? `<button onclick="deleteCategory(${cat.id})" class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full text-[10px] flex items-center justify-center hidden group-hover:flex">✕</button>` : ''}
+                </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        function renderDayProducts() {
+            if (store.settings.day_products_visible === 'false') return;
+
+            const container = document.getElementById('day-products-container');
+            const dayProducts = store.products.filter(p => p.is_day_product);
+
+            if (dayProducts.length === 0) {
+                if (!store.isAdmin) document.getElementById('day-products-wrapper').classList.add('hidden');
+                container.innerHTML = `<div class="text-slate-400 text-sm italic w-full text-center">Нет акционных товаров</div>`;
+                return;
+            }
+            
+            document.getElementById('day-products-wrapper').classList.remove('hidden');
+
+            container.innerHTML = dayProducts.map(product => {
+                return createProductCard(product, true);
+            }).join('');
+        }
+
+        function renderProducts() {
+            const container = document.getElementById('products-container');
+            const filtered = store.products.filter(p => {
+                return (store.activeCategory === 'all' || p.category_id == store.activeCategory) &&
+                       p.name.toLowerCase().includes(store.searchQuery.toLowerCase());
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="text-slate-400 w-full text-center py-10">Нет товаров</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(product => createProductCard(product, false)).join('');
+        }
+
+        function createProductCard(product, isDayView) {
+            const cartItem = store.cart.find(c => c.id === product.id);
+            const qty = cartItem ? cartItem.qty : 0;
+            const oldPrice = product.old_price > product.price ? product.old_price : null;
+            
+            const classes = isDayView 
+                ? 'day-product-card bg-white rounded-2xl shadow border-2 border-amber-200 overflow-hidden flex flex-col relative group snap-center'
+                : 'dynamic-card bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col fade-in relative group';
+
+            return `
+            <div class="${classes}">
+                ${store.isAdmin ? `
+                    <div class="absolute top-2 right-2 z-10 flex gap-1">
+                        <button onclick="toggleDayStatus(${product.id})" class="bg-white/90 p-1.5 rounded-full shadow hover:bg-amber-100 ${product.is_day_product ? 'text-amber-500' : 'text-slate-300'}">🔥</button>
+                        <button onclick="openProductModal(${product.id})" class="bg-white/90 p-1.5 rounded-full shadow hover:bg-white text-blue-600">✏️</button>
+                    </div>` 
+                : ''}
+                
+                <div class="relative w-full h-3/5 bg-slate-100 overflow-hidden">
+                    <img src="${product.image_url}" class="w-full h-full object-cover">
+                    ${qty > 0 ? `<div class="absolute bottom-2 right-2 bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded-full">x${qty}</div>` : ''}
+                </div>
+                <div class="p-3 flex flex-col flex-grow">
+                    <h3 class="font-bold text-sm leading-tight mb-1 line-clamp-2">${product.name}</h3>
+                    <div class="mt-auto flex justify-between items-end">
+                        <div>
+                             ${oldPrice ? `<div class="text-xs text-red-400 line-through">${oldPrice}₽</div>` : ''}
+                            <span class="font-extrabold text-lg">${product.price}₽</span>
+                            <span class="text-xs text-slate-400">/${product.unit_type}</span>
+                        </div>
+                        ${renderActionBtn(product.id, qty, product.unit_type)}
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderActionBtn(id, qty, unit) {
+            const step = unit === 'kg' ? 0.1 : 1;
+            if (qty === 0) {
+                return `<button onclick="updateQty(${id}, ${step})" class="bg-slate-100 hover:bg-blue-600 hover:text-white w-8 h-8 rounded-lg flex items-center justify-center font-bold text-lg transition-colors">+</button>`;
+            }
+            return `
+            <div class="flex items-center gap-1 bg-slate-900 rounded-lg p-1">
+                <button onclick="updateQty(${id}, -${step})" class="w-6 h-6 text-white flex items-center justify-center font-bold">-</button>
+                <span class="text-white text-xs font-bold min-w-[20px] text-center">${parseFloat(qty.toFixed(2))}</span>
+                <button onclick="updateQty(${id}, ${step})" class="w-6 h-6 text-white flex items-center justify-center font-bold">+</button>
+            </div>`;
+        }
+
+        // --- LOGIC ---
+        function setCategory(id) { store.activeCategory = id; renderProducts(); }
+        function updateQty(id, delta) {
+            const product = store.products.find(p => p.id === id);
+            let item = store.cart.find(c => c.id === id);
+            if (!item) { item = { ...product, qty: 0 }; store.cart.push(item); }
+            item.qty = Math.round((item.qty + delta) * 100) / 100;
+            if (item.qty <= 0) store.cart = store.cart.filter(c => c.id !== id);
+            renderDayProducts(); // Re-render to update badges
+            renderProducts(); 
+            updateCartUI();
+        }
+        
+        // --- ADMIN FUNCTIONS ---
+        function openSettingsModal() {
+            document.getElementById('set-width').value = parseFloat(store.settings.card_width) || 16;
+            document.getElementById('set-height').value = store.settings.card_height || 'auto';
+            document.getElementById('set-delivery').value = store.settings.delivery_price || 150;
+            document.getElementById('set-day-visible').checked = store.settings.day_products_visible !== 'false';
+            document.getElementById('set-day-title').value = store.settings.day_products_title || '';
+            document.getElementById('modal-settings').classList.remove('hidden');
+        }
+
+        async function saveSettings() {
+            const settings = {
+                card_width: document.getElementById('set-width').value,
+                card_height: document.getElementById('set-height').value,
+                delivery_price: document.getElementById('set-delivery').value,
+                day_products_visible: document.getElementById('set-day-visible').checked,
+                day_products_title: document.getElementById('set-day-title').value
+            };
+            await apiRequest('/api/admin/settings', { settings, user_id: tg.initDataUnsafe?.user?.id });
+            store.settings = { ...store.settings, ...settings };
+            applyDesignSettings();
+            renderDayProducts(); // Re-render in case visibility changed
+            closeModals();
+        }
+
+        function openCategoryModal() { document.getElementById('modal-category').classList.remove('hidden'); }
+        async function saveCategory() {
+            const name = document.getElementById('inp-cat-name').value;
+            if(!name) return;
+            const res = await apiRequest('/api/admin/category/add', { name, user_id: tg.initDataUnsafe?.user?.id });
+            if(res.status === 'ok') {
+                store.categories.push({ id: res.id, name });
+                renderCategories();
+                closeModals();
+            }
+        }
+        async function deleteCategory(id) {
+            if(!confirm("Удалить раздел и все товары в нем?")) return;
+            await apiRequest('/api/admin/category/delete', { id, user_id: tg.initDataUnsafe?.user?.id });
+            store.categories = store.categories.filter(c => c.id !== id);
+            store.products = store.products.filter(p => p.category_id !== id);
+            renderCategories(); renderProducts(); renderDayProducts();
+        }
+
+        function openProductModal(id = null) {
+            const modal = document.getElementById('modal-product');
+            const catSelect = document.getElementById('inp-prod-cat');
+            catSelect.innerHTML = store.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            
+            if (id) {
+                const p = store.products.find(x => x.id === id);
+                document.getElementById('modal-prod-title').innerText = "Редактировать";
+                document.getElementById('inp-prod-id').value = p.id;
+                document.getElementById('inp-prod-name').value = p.name;
+                document.getElementById('inp-prod-price').value = p.price;
+                document.getElementById('inp-prod-old-price').value = p.old_price || '';
+                document.getElementById('inp-prod-img').value = p.image_url;
+                document.getElementById('inp-prod-unit').value = p.unit_type;
+                document.getElementById('inp-prod-day').checked = !!p.is_day_product;
+                catSelect.value = p.category_id;
+                document.getElementById('btn-del-prod').classList.remove('hidden');
+            } else {
+                document.getElementById('modal-prod-title').innerText = "Новый товар";
+                document.getElementById('inp-prod-id').value = '';
+                document.getElementById('inp-prod-name').value = '';
+                document.getElementById('inp-prod-price').value = '';
+                document.getElementById('inp-prod-old-price').value = '';
+                document.getElementById('inp-prod-img').value = '';
+                document.getElementById('inp-prod-day').checked = false;
+                document.getElementById('btn-del-prod').classList.add('hidden');
+            }
+            modal.classList.remove('hidden');
+        }
+
+        async function saveProduct() {
+            const id = document.getElementById('inp-prod-id').value;
+            const data = {
+                user_id: tg.initDataUnsafe?.user?.id,
+                name: document.getElementById('inp-prod-name').value,
+                price: document.getElementById('inp-prod-price').value,
+                old_price: document.getElementById('inp-prod-old-price').value,
+                image_url: document.getElementById('inp-prod-img').value,
+                unit_type: document.getElementById('inp-prod-unit').value,
+                category_id: document.getElementById('inp-prod-cat').value,
+                is_day_product: document.getElementById('inp-prod-day').checked ? 1 : 0
+            };
+            
+            if (id) {
+                await apiRequest('/api/admin/product/update', { ...data, id: parseInt(id) });
+                const idx = store.products.findIndex(p => p.id == id);
+                store.products[idx] = { ...store.products[idx], ...data, price: parseFloat(data.price), category_id: parseInt(data.category_id), old_price: parseFloat(data.old_price||0) };
+            } else {
+                const res = await apiRequest('/api/admin/product/add', data);
+                store.products.push({ ...data, id: res.id, price: parseFloat(data.price), category_id: parseInt(data.category_id), old_price: parseFloat(data.old_price||0) });
+            }
+            renderDayProducts();
+            renderProducts();
+            closeModals();
+        }
+        
+        async function toggleDayStatus(id) {
+            const p = store.products.find(x => x.id === id);
+            if(!p) return;
+            // We must send all data to update endpoint
+            const newData = { ...p, is_day_product: p.is_day_product ? 0 : 1, user_id: tg.initDataUnsafe?.user?.id };
+            await apiRequest('/api/admin/product/update', newData);
+            p.is_day_product = newData.is_day_product;
+            renderDayProducts();
+            renderProducts();
+        }
+
+        async function deleteProduct() {
+            const id = parseInt(document.getElementById('inp-prod-id').value);
+            if(!confirm("Удалить товар?")) return;
+            await apiRequest('/api/admin/product/delete', { id, user_id: tg.initDataUnsafe?.user?.id });
+            store.products = store.products.filter(p => p.id !== id);
+            renderDayProducts();
+            renderProducts();
+            closeModals();
+        }
+
+        // --- UTILS ---
+        async function apiRequest(url, data) {
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            return await res.json();
+        }
+        function closeModals() {
+            document.querySelectorAll('[id^="modal-"]').forEach(el => el.classList.add('hidden'));
+        }
+        function toggleCart() {
+            const m = document.getElementById('cart-modal');
+            store.isCartOpen = !store.isCartOpen;
+            m.classList.toggle('hidden', !store.isCartOpen);
+            if(store.isCartOpen) {
+                requestAnimationFrame(() => {
+                    document.getElementById('cart-backdrop').classList.remove('opacity-0');
+                    document.getElementById('cart-panel').classList.remove('translate-y-full');
+                });
+                updateCartUI();
+            } else {
+                document.getElementById('cart-backdrop').classList.add('opacity-0');
+                document.getElementById('cart-panel').classList.add('translate-y-full');
+            }
+        }
+        function updateCartUI() {
+            const total = store.cart.reduce((s, i) => s + (i.price * i.qty), 0);
+            const delivery = parseFloat(store.settings.delivery_price || 0);
+            document.getElementById('cart-items').innerHTML = store.cart.map(i => `
+                <div class="flex justify-between items-center">
+                    <div class="text-sm"><b>${i.name}</b><br>${i.qty} ${i.unit_type}</div>
+                    <div>${Math.round(i.price * i.qty)}₽</div>
+                </div>`).join('');
+            document.getElementById('delivery-cost').innerText = delivery + ' ₽';
+            document.getElementById('cart-total').innerText = (total + delivery) + ' ₽';
+            document.getElementById('badge-count').innerText = store.cart.length;
+            document.getElementById('badge-total').innerText = Math.round(total) + ' ₽';
+            
+            const btn = document.getElementById('floating-cart');
+            store.cart.length ? btn.classList.remove('opacity-0', 'translate-y-24') : btn.classList.add('opacity-0', 'translate-y-24');
+        }
+        async function submitOrder() {
+            if(!store.cart.length) return;
+            const data = {
+                cart: store.cart,
+                userInfo: {
+                    id: tg.initDataUnsafe?.user?.id,
+                    name: tg.initDataUnsafe?.user?.first_name,
+                    phone: document.getElementById('input-phone').value,
+                    address: document.getElementById('input-address').value,
+                    comment: document.getElementById('input-comment').value
+                }
+            };
+            const res = await apiRequest('/api/order', data);
+            if(res.status === 'ok') {
+                store.cart = [];
+                updateCartUI(); toggleCart();
+                tg.showAlert("Заказ отправлен!");
+            }
+        }
+
+        document.getElementById('search-toggle').onclick = () => document.getElementById('search-bar').classList.toggle('hidden');
+        document.getElementById('search-input').oninput = (e) => { store.searchQuery = e.target.value; renderProducts(); };
+
+        initApp();
+    </script>
+</body>
+</html>

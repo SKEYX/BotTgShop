@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Магазин</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        /* Skeleton Loading Animation */
+        .skeleton { background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; }
+        @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen pb-32">
+
+    <!-- Header & Search -->
+    <div class="sticky top-0 z-30 bg-white shadow-sm">
+        <div class="flex justify-between items-center p-4">
+            <div class="flex flex-col">
+                <h1 class="font-extrabold text-xl text-slate-900 tracking-tight">Store</h1>
+                <span class="text-xs text-slate-500 font-medium">Лучшие товары</span>
+            </div>
+            <button id="search-toggle" class="w-10 h-10 flex items-center justify-center bg-slate-100 rounded-full text-slate-600 active:scale-95 transition-transform">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </button>
+        </div>
+
+        <!-- Search Input (Collapsible) -->
+        <div id="search-bar" class="hidden px-4 pb-4 overflow-hidden transition-all duration-300">
+            <div class="relative">
+                <input type="text" id="search-input" placeholder="Поиск продуктов..." class="w-full pl-10 pr-4 py-3 bg-slate-100 border-transparent focus:bg-white border focus:border-blue-500 rounded-xl outline-none transition-all">
+                <svg class="w-5 h-5 absolute left-3 top-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+            </div>
+        </div>
+
+        <!-- Categories -->
+        <div id="categories" class="flex space-x-2 overflow-x-auto no-scrollbar px-4 pb-3">
+            <!-- Loading Skeletons for Categories -->
+            <div class="h-9 w-20 bg-slate-200 rounded-full flex-shrink-0 skeleton"></div>
+            <div class="h-9 w-24 bg-slate-200 rounded-full flex-shrink-0 skeleton"></div>
+            <div class="h-9 w-20 bg-slate-200 rounded-full flex-shrink-0 skeleton"></div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="products-container" class="p-4 grid grid-cols-2 gap-3">
+        <!-- Loading Skeletons for Products -->
+        <div class="bg-white rounded-2xl p-2 shadow-sm h-64 flex flex-col skeleton"></div>
+        <div class="bg-white rounded-2xl p-2 shadow-sm h-64 flex flex-col skeleton"></div>
+        <div class="bg-white rounded-2xl p-2 shadow-sm h-64 flex flex-col skeleton"></div>
+        <div class="bg-white rounded-2xl p-2 shadow-sm h-64 flex flex-col skeleton"></div>
+    </div>
+
+    <!-- Cart Modal -->
+    <div id="cart-modal" class="fixed inset-0 z-50 hidden">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity opacity-0" id="cart-backdrop" onclick="toggleCart()"></div>
+        
+        <!-- Panel -->
+        <div class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl transform translate-y-full transition-transform duration-300 flex flex-col max-h-[90vh]" id="cart-panel">
+            
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white rounded-t-3xl z-10">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">Корзина</h2>
+                    <p class="text-sm text-slate-500" id="cart-count-label">0 товаров</p>
+                </div>
+                <button onclick="toggleCart()" class="w-8 h-8 flex items-center justify-center bg-slate-100 rounded-full text-slate-500 hover:bg-slate-200">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div id="cart-items" class="p-5 overflow-y-auto space-y-4 flex-grow">
+                <!-- Cart Items Injected Here -->
+            </div>
+
+            <div class="p-5 bg-slate-50 border-t border-slate-100 space-y-4">
+                <!-- Form -->
+                <div class="space-y-3">
+                    <input id="input-phone" type="tel" placeholder="Ваш телефон (обязательно)" class="w-full p-3.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                    <input id="input-address" type="text" placeholder="Адрес доставки" class="w-full p-3.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                    <input id="input-comment" type="text" placeholder="Комментарий..." class="w-full p-3.5 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all">
+                </div>
+
+                <!-- Totals -->
+                <div class="flex justify-between items-center text-sm text-slate-500">
+                    <span>Доставка:</span>
+                    <span id="delivery-cost">0 ₽</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-lg font-bold text-slate-800">Итого:</span>
+                    <span id="cart-total" class="text-2xl font-extrabold text-blue-600">0 ₽</span>
+                </div>
+
+                <button onclick="submitOrder()" class="w-full py-4 bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white rounded-xl font-bold text-lg shadow-lg shadow-blue-200 transition-all flex justify-center items-center gap-2">
+                    <span>Оформить заказ</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Cart Button -->
+    <div class="fixed bottom-6 left-4 right-4 z-20">
+        <button onclick="toggleCart()" id="floating-cart" class="w-full bg-slate-900 text-white p-4 rounded-2xl shadow-xl shadow-slate-400/50 flex justify-between items-center transform transition-all duration-300 translate-y-24 opacity-0 active:scale-[0.98]">
+            <div class="flex items-center gap-3">
+                <div class="bg-slate-700 w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm" id="badge-count">0</div>
+                <span class="font-semibold">Мой заказ</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span id="badge-total" class="font-bold text-lg">0 ₽</span>
+                <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </div>
+        </button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+
+        // App State
+        const store = {
+            products: [],
+            categories: [],
+            settings: {},
+            cart: [], // Array of { id, qty, ...product }
+            activeCategory: 'all',
+            searchQuery: '',
+            isCartOpen: false
+        };
+
+        // --- Initialization ---
+        async function initApp() {
+            try {
+                // Simulate network delay for skeleton demo (optional)
+                // await new Promise(r => setTimeout(r, 800));
+                
+                const res = await fetch('/api/init');
+                const data = await res.json();
+                
+                store.categories = data.categories;
+                store.products = data.products;
+                store.settings = data.settings;
+                
+                // Restore cart from local storage if needed, or start fresh
+                // For now, fresh session
+                
+                renderCategories();
+                renderProducts();
+                updateCartUI();
+                
+            } catch (error) {
+                console.error("Init failed:", error);
+                tg.showAlert("Ошибка загрузки магазина");
+            }
+        }
+
+        // --- Rendering ---
+        function renderCategories() {
+            const container = document.getElementById('categories');
+            const allBtnClass = store.activeCategory === 'all' 
+                ? 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900 ring-offset-2' 
+                : 'bg-white text-slate-600 border border-slate-200 shadow-sm';
+            
+            let html = `
+                <button onclick="setCategory('all')" 
+                        class="px-5 py-2.5 rounded-full whitespace-nowrap text-sm font-semibold transition-all duration-200 ${allBtnClass}">
+                    Все
+                </button>`;
+            
+            store.categories.forEach(cat => {
+                const isActive = store.activeCategory == cat.id;
+                const btnClass = isActive 
+                    ? 'bg-slate-900 text-white shadow-md ring-2 ring-slate-900 ring-offset-2' 
+                    : 'bg-white text-slate-600 border border-slate-200 shadow-sm';
+                
+                html += `
+                <button onclick="setCategory(${cat.id})" 
+                        class="px-5 py-2.5 rounded-full whitespace-nowrap text-sm font-semibold transition-all duration-200 ${btnClass}">
+                    ${cat.name}
+                </button>`;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function renderProducts() {
+            const container = document.getElementById('products-container');
+            const width = store.settings.card_width || '16';
+            const height = store.settings.card_height || 'auto';
+            
+            // Apply CSS Grid override if strictly needed, but Tailwind grid-cols-2 is usually fine for mobile.
+            // We will respect the width setting via style if it's not '16' (default), 
+            // but grid is safer for responsive layout.
+            
+            const filtered = store.products.filter(p => {
+                const matchCat = store.activeCategory === 'all' || p.category_id == store.activeCategory;
+                const matchSearch = p.name.toLowerCase().includes(store.searchQuery.toLowerCase());
+                return matchCat && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-2 flex flex-col items-center justify-center py-12 text-slate-400">
+                        <svg class="w-16 h-16 mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <p>Ничего не найдено</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map(product => {
+                const cartItem = store.cart.find(c => c.id === product.id);
+                const qty = cartItem ? cartItem.qty : 0;
+                const isKg = product.unit_type === 'kg';
+                const step = isKg ? 0.1 : 1;
+
+                return `
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden flex flex-col fade-in relative group">
+                    <!-- Image -->
+                    <div class="relative w-full pt-[75%] bg-slate-100">
+                        <img src="${product.image_url}" 
+                             class="absolute top-0 left-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                             onerror="this.src='https://placehold.co/400x300/f1f5f9/94a3b8?text=No+Image'">
+                        ${qty > 0 ? `<div class="absolute top-2 right-2 bg-blue-600 text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-lg">x${qty}</div>` : ''}
+                    </div>
+                    
+                    <!-- Content -->
+                    <div class="p-3 flex flex-col flex-grow">
+                        <h3 class="font-bold text-slate-800 text-sm leading-tight mb-1 line-clamp-2 h-10">${product.name}</h3>
+                        
+                        <div class="mt-auto">
+                            <div class="flex justify-between items-baseline mb-3">
+                                <span class="font-extrabold text-lg text-slate-900">${formatPrice(product.price)}</span>
+                                <span class="text-xs text-slate-400 font-medium uppercase">/${product.unit_type}</span>
+                            </div>
+
+                            <!-- Action Area -->
+                            <div id="action-${product.id}">
+                                ${renderActionButtons(product.id, qty, step)}
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderActionButtons(id, qty, step) {
+            if (qty === 0) {
+                return `
+                <button onclick="updateQty(${id}, ${step})" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm hover:bg-blue-600 hover:text-white transition-colors active:scale-95 flex items-center justify-center gap-2">
+                    <span>Добавить</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                </button>`;
+            }
+            
+            return `
+            <div class="flex items-center justify-between bg-slate-900 rounded-xl p-1 shadow-lg shadow-slate-300">
+                <button onclick="updateQty(${id}, -${step})" class="w-9 h-9 flex items-center justify-center text-white active:text-slate-300 active:scale-90 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M20 12H4"></path></svg>
+                </button>
+                <input id="input-qty-${id}" 
+                       type="number" 
+                       value="${parseFloat(qty.toFixed(2))}" 
+                       step="${step}"
+                       onchange="manualQtyChange(${id}, this.value)"
+                       class="w-12 bg-transparent text-center text-white font-bold text-sm outline-none appearance-none m-0 p-0">
+                <button onclick="updateQty(${id}, ${step})" class="w-9 h-9 flex items-center justify-center text-white active:text-slate-300 active:scale-90 transition-transform">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4"></path></svg>
+                </button>
+            </div>`;
+        }
+
+        // --- Logic ---
+        function setCategory(id) {
+            store.activeCategory = id;
+            renderCategories();
+            renderProducts();
+        }
+
+        function updateQty(id, delta) {
+            const product = store.products.find(p => p.id === id);
+            let item = store.cart.find(c => c.id === id);
+            
+            if (!item) {
+                item = { ...product, qty: 0 };
+                store.cart.push(item);
+            }
+            
+            let newQty = item.qty + delta;
+            if (newQty < 0) newQty = 0;
+            
+            // Round to avoid float errors
+            newQty = Math.round(newQty * 100) / 100;
+            
+            if (newQty === 0) {
+                store.cart = store.cart.filter(c => c.id !== id);
+            } else {
+                item.qty = newQty;
+            }
+
+            updateProductCardUI(id, newQty, product.unit_type === 'kg' ? 0.1 : 1);
+            updateCartUI();
+            tg.HapticFeedback.selectionChanged();
+        }
+
+        function manualQtyChange(id, value) {
+            const val = parseFloat(value);
+            if (isNaN(val) || val <= 0) {
+                // Remove if invalid or 0
+                store.cart = store.cart.filter(c => c.id !== id);
+                const product = store.products.find(p => p.id === id);
+                updateProductCardUI(id, 0, product.unit_type === 'kg' ? 0.1 : 1);
+            } else {
+                let item = store.cart.find(c => c.id === id);
+                if (!item) {
+                     const product = store.products.find(p => p.id === id);
+                     item = { ...product, qty: 0 };
+                     store.cart.push(item);
+                }
+                item.qty = val;
+            }
+            updateCartUI();
+        }
+
+        function updateProductCardUI(id, qty, step) {
+            const container = document.getElementById(`action-${id}`);
+            if (container) {
+                container.innerHTML = renderActionButtons(id, qty, step);
+                // Also focus input if it was a manual addition? No, keep focus management simple.
+            }
+        }
+
+        function updateCartUI() {
+            const total = store.cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            const count = store.cart.length;
+            
+            // Floating Button
+            const btn = document.getElementById('floating-cart');
+            const badgeCount = document.getElementById('badge-count');
+            const badgeTotal = document.getElementById('badge-total');
+            
+            badgeCount.innerText = count;
+            badgeTotal.innerText = formatPrice(total);
+
+            if (count > 0) {
+                btn.classList.remove('translate-y-24', 'opacity-0');
+            } else {
+                btn.classList.add('translate-y-24', 'opacity-0');
+                if (store.isCartOpen) toggleCart();
+            }
+            
+            renderCartItems();
+        }
+
+        // --- Cart Modal ---
+        function toggleCart() {
+            const modal = document.getElementById('cart-modal');
+            const backdrop = document.getElementById('cart-backdrop');
+            const panel = document.getElementById('cart-panel');
+            
+            store.isCartOpen = !store.isCartOpen;
+            
+            if (store.isCartOpen) {
+                modal.classList.remove('hidden');
+                // Trigger animation frame
+                setTimeout(() => {
+                    backdrop.classList.remove('opacity-0');
+                    panel.classList.remove('translate-y-full');
+                }, 10);
+            } else {
+                backdrop.classList.add('opacity-0');
+                panel.classList.add('translate-y-full');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                }, 300);
+            }
+        }
+
+        function renderCartItems() {
+            const container = document.getElementById('cart-items');
+            const delivery = parseFloat(store.settings.delivery_price || 0);
+            let total = 0;
+            
+            document.getElementById('cart-count-label').innerText = `${store.cart.length} позиций`;
+
+            if (store.cart.length === 0) {
+                container.innerHTML = '<div class="text-center text-slate-400 py-10">Ваша корзина пуста</div>';
+                document.getElementById('cart-total').innerText = formatPrice(0);
+                document.getElementById('delivery-cost').innerText = formatPrice(delivery);
+                return;
+            }
+
+            container.innerHTML = store.cart.map(item => {
+                total += item.price * item.qty;
+                const step = item.unit_type === 'kg' ? 0.1 : 1;
+                return `
+                <div class="flex justify-between items-center bg-white p-3 border border-slate-100 rounded-2xl shadow-sm">
+                    <div class="flex-1">
+                        <div class="font-bold text-slate-800">${item.name}</div>
+                        <div class="text-xs text-slate-500 font-medium mt-1">${formatPrice(item.price)} / ${item.unit_type}</div>
+                    </div>
+                    
+                    <div class="flex items-center gap-3 bg-slate-50 rounded-xl p-1">
+                         <button onclick="updateQty(${item.id}, -${step})" class="w-8 h-8 rounded-lg bg-white shadow-sm text-slate-600 flex items-center justify-center active:scale-90 transition-transform font-bold">-</button>
+                         <span class="text-sm font-bold min-w-[2rem] text-center">${parseFloat(item.qty.toFixed(2))}</span>
+                         <button onclick="updateQty(${item.id}, ${step})" class="w-8 h-8 rounded-lg bg-blue-600 shadow-blue-200 shadow-md text-white flex items-center justify-center active:scale-90 transition-transform font-bold">+</button>
+                    </div>
+                </div>`;
+            }).join('');
+
+            document.getElementById('delivery-cost').innerText = formatPrice(delivery);
+            document.getElementById('cart-total').innerText = formatPrice(total + delivery);
+        }
+
+        async function submitOrder() {
+            if (store.cart.length === 0) return;
+            
+            const phone = document.getElementById('input-phone').value;
+            const address = document.getElementById('input-address').value;
+            const comment = document.getElementById('input-comment').value;
+
+            if (!phone) {
+                tg.showAlert("Укажите ваш телефон");
+                document.getElementById('input-phone').focus();
+                return;
+            }
+
+            tg.MainButton.showProgress();
+
+            const orderData = {
+                cart: store.cart,
+                userInfo: {
+                    id: tg.initDataUnsafe?.user?.id,
+                    name: tg.initDataUnsafe?.user?.first_name || "Гость",
+                    phone,
+                    address,
+                    comment
+                }
+            };
+
+            try {
+                const res = await fetch('/api/order', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(orderData)
+                });
+                const data = await res.json();
+                
+                if (data.status === 'ok') {
+                    store.cart = [];
+                    updateCartUI();
+                    toggleCart();
+                    tg.showAlert("✅ Заказ успешно отправлен!");
+                    tg.close();
+                } else {
+                    tg.showAlert("Ошибка: " + (data.detail || "Unknown"));
+                }
+            } catch (e) {
+                tg.showAlert("Ошибка соединения");
+            } finally {
+                tg.MainButton.hideProgress();
+            }
+        }
+
+        // --- Utils ---
+        function formatPrice(val) {
+            return new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(val);
+        }
+
+        // --- Event Listeners ---
+        document.getElementById('search-toggle').onclick = () => {
+            const bar = document.getElementById('search-bar');
+            bar.classList.toggle('hidden');
+            if (!bar.classList.contains('hidden')) document.getElementById('search-input').focus();
+        };
+        
+        document.getElementById('search-input').oninput = (e) => {
+            store.searchQuery = e.target.value;
+            renderProducts();
+        };
+
+        initApp();
+    </script>
+</body>
+</html>
